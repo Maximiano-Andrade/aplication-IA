@@ -4,8 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Assistente IA local</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=8) }}">
-    <script defer src="{{ url_for('static', filename='chat.js', v=2) }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css', v=12) }}">
+    <script defer src="{{ url_for('static', filename='chat.js', v=3) }}"></script>
   </head>
   <body data-default-model="{{ model }}">
     <div class="panel chat-layout">
@@ -48,13 +48,15 @@
                 placeholder="Ex.: Responda em português e seja objetivo."></textarea>
             </details>
             <label for="message" class="visually-hidden">Sua mensagem</label>
-            <textarea id="message" name="message" rows="3" maxlength="4000"
-              placeholder="Escreva sua mensagem..." required></textarea>
-            <div class="form-footer">
-              <span id="char-count">0 / 4000</span>
-              <div class="chat-actions">
-                <button id="stop-button" class="stop-button" type="button" hidden>Parar</button>
-                <button id="submit-button" type="submit">Enviar</button>
+            <div class="message-composer">
+              <textarea id="message" name="message" rows="3" maxlength="4000"
+                placeholder="Escreva sua mensagem..." required></textarea>
+              <div class="form-footer">
+                <span id="char-count">0 / 4000</span>
+                <div class="chat-actions">
+                  <button id="stop-button" class="stop-button" type="button" hidden>Parar</button>
+                  <button id="submit-button" type="submit">Enviar</button>
+                </div>
               </div>
             </div>
           </form>

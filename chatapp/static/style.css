@@ -162,7 +162,7 @@ body { overflow: hidden; }
   background: transparent;
   color: #959bad;
   font-size: 1.15rem;
-  opacity: 0;
+  opacity: 1;
 }
 
 .session-row:hover .session-delete,
@@ -171,8 +171,20 @@ body { overflow: hidden; }
 }
 
 .session-delete:hover {
-  background: #3a2027;
   color: #ff9a9e;
+}
+
+.session-delete {
+  font-size: 0;
+}
+
+.session-delete::before {
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  content: "";
+  -webkit-mask: url("/static/icons/trash-2.svg") center / contain no-repeat;
+  mask: url("/static/icons/trash-2.svg") center / contain no-repeat;
 }
 
 .sidebar-footer {
@@ -352,6 +364,37 @@ h1 {
   width: min(100% - 48px, 850px);
   margin: 0 auto;
   padding: 14px 0 20px;
+}
+
+.message-composer {
+  padding: 2px 9px 9px;
+  border: 1px solid #303340;
+  border-radius: 15px;
+  background: #171920;
+  box-shadow: 0 5px 20px rgb(0 0 0 / 18%);
+}
+
+.message-composer:focus-within {
+  border-color: #7771dc;
+  box-shadow: 0 0 0 3px rgb(135 126 255 / 12%);
+}
+
+.message-composer #message {
+  min-height: 72px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+  resize: vertical;
+}
+
+.message-composer #message:focus {
+  outline: 0;
+}
+
+.message-composer .form-footer {
+  min-height: 36px;
+  padding: 2px 4px 0;
 }
 
 .system-prompt-settings {
@@ -632,6 +675,5 @@ button:hover {
 }
 
 .session-delete:hover {
-  background: #3a2027;
   color: #ff9a9e;
 }

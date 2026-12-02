@@ -33,6 +33,8 @@ Requisitos: Python 3.9+ e Ollama instalado.
 
 Configure `OLLAMA_URL`, `OLLAMA_MODEL` e `PORT` no arquivo `.env`. A interface permite trocar o modelo por sessão; as sessões, instruções de sistema e preferências são salvas localmente no navegador. Respostas são transmitidas token a token, renderizadas com suporte básico a Markdown/código e podem ser interrompidas pelo botão **Parar**. A lista de conversas envia as últimas 20 mensagens como contexto.
 
+O ícone de exclusão usa Lucide (`lucide-static`) e é servido como arquivo local, sem CDN.
+
 ## Testes
 
 ```bash
@@ -54,4 +56,5 @@ tests/
 app.py                 Inicializador da aplicação
 requirements.txt       Dependências
 .env.example           Exemplo de configuração local
+package.json           Dependência de desenvolvimento para ícones Lucide
 ```

@@ -129,7 +129,6 @@ function renderSessions() {
     const deleteButton = document.createElement("button");
     deleteButton.type = "button";
     deleteButton.className = "session-delete";
-    deleteButton.textContent = "×";
     deleteButton.setAttribute("aria-label", `Excluir conversa: ${session.title}`);
     deleteButton.title = "Excluir conversa";
     deleteButton.disabled = isSending;
