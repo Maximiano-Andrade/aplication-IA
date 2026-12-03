@@ -42,7 +42,10 @@ class ChatRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.get_json(),
-            {"models": ["qwen2.5:0.5b", "llama3.2"]},
+            {
+                "models": ["qwen2.5:0.5b", "llama3.2"],
+                "default_model": "qwen2.5:0.5b",
+            },
         )
         mock_list_models.assert_called_once_with()
 

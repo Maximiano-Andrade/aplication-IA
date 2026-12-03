@@ -3,3 +3,6 @@
 node_modules/
 __pycache__/
 *.py[cod]
+.next/
+out/
+next-env.d.ts

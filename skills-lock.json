@@ -1,0 +1,26 @@
+{
+  "skills": {
+    "next-bundle-optimizer": {
+      "commit": "93acd74b9162e62621cbc24085c4886990101325",
+      "computedHash": "2a2d38e9ba5476f6eef7a86cc1531801b454fdcd5ee8b96745973e01b5d25397",
+      "skillPath": "skills/next-bundle-optimizer/SKILL.md",
+      "source": "vercel/next.js",
+      "sourceType": "github"
+    },
+    "next-performance": {
+      "computedHash": "2fb210201ecac38fa78da58ddeab7df296212f9522426ab4f69a010521c33123",
+      "skillPath": "SKILL.md",
+      "source": "https://raw.githubusercontent.com/vercel/next.js/93acd74b9162e62621cbc24085c4886990101325/skills/next-performance/SKILL.md",
+      "sourceType": "download",
+      "sourceUrl": "https://raw.githubusercontent.com/vercel/next.js/93acd74b9162e62621cbc24085c4886990101325/skills/next-performance/SKILL.md"
+    },
+    "vercel-react-best-practices": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "7991ed4fbecdac23f47c1a40c243e00a212a9e7f3604db93959b3ae11dffe299",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

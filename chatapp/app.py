@@ -5,7 +5,6 @@ from flask import (
     Flask,
     Response,
     jsonify,
-    render_template,
     request,
     stream_with_context,
 )
@@ -29,15 +28,10 @@ def request_too_large(_error):
     return jsonify(error="A requisição excede o limite permitido."), 413
 
 
-@app.get("/")
-def index():
-    return render_template("index.html", model=OLLAMA_MODEL)
-
-
 @app.get("/api/models")
 def models():
     try:
-        return jsonify(models=list_models())
+        return jsonify(models=list_models(), default_model=OLLAMA_MODEL)
     except RuntimeError as error:
         app.logger.warning("Falha ao consultar modelos locais: %s", error)
         return jsonify(error=str(error)), 503
