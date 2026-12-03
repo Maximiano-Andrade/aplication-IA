@@ -44,10 +44,49 @@ class ChatRouteTests(unittest.TestCase):
             response.get_json(),
             {
                 "models": ["qwen2.5:0.5b", "llama3.2"],
+                "trainable_models": ["qwen2.5:0.5b", "llama3.2"],
                 "default_model": "qwen2.5:0.5b",
             },
         )
         mock_list_models.assert_called_once_with()
+
+    @patch(
+        "chatapp.app.start_training",
+        return_value={"id": "job-id", "status": "queued", "model": "especialista-12345678"},
+    )
+    def test_starts_training_job(self, mock_start_training):
+        response = self.client.post(
+            "/api/training",
+            json={
+                "session_id": "12345678-1234-5678-1234-567812345678",
+                "model": "qwen2.5:0.5b",
+                "system_prompt": "",
+                "examples": [{"question": "Oi", "answer": "Olá"}] * 3,
+            },
+        )
+
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(response.get_json()["id"], "job-id")
+        mock_start_training.assert_called_once()
+
+    def test_rejects_unsupported_training_model(self):
+        response = self.client.post(
+            "/api/training",
+            json={
+                "session_id": "12345678-1234-5678-1234-567812345678",
+                "model": "custom-model:latest",
+                "examples": [{"question": "Oi", "answer": "Olá"}] * 3,
+            },
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("error", response.get_json())
+
+    @patch("chatapp.app.get_training_job", return_value=None)
+    def test_reports_missing_training_job(self, _mock_get_job):
+        response = self.client.get("/api/training/jobs/missing")
+
+        self.assertEqual(response.status_code, 404)
 
     @patch("chatapp.app.stream_response")
     def test_streams_response_with_model_and_system_prompt(self, mock_stream):

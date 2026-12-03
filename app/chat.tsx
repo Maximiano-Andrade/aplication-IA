@@ -16,17 +16,31 @@ type Message = {
   content: string;
 };
 
+type TrainingExample = {
+  id: string;
+  question: string;
+  answer: string;
+};
+
 type Session = {
   id: string;
   title: string;
   messages: Message[];
   model: string;
   systemPrompt: string;
+  trainingExamples: TrainingExample[];
+};
+
+type TrainingJob = {
+  id: string;
+  sessionId: string;
 };
 
 const storageKey = "assistente-ia-sessoes";
 const activeStorageKey = `${storageKey}-ativa`;
+const trainingJobStorageKey = `${storageKey}-treinamento`;
 const maxMessageLength = 4000;
+const maxTrainingExamples = 20;
 
 function createSession(defaultModel = ""): Session {
   return {
@@ -35,6 +49,7 @@ function createSession(defaultModel = ""): Session {
     messages: [],
     model: defaultModel,
     systemPrompt: "",
+    trainingExamples: [],
   };
 }
 
@@ -47,6 +62,23 @@ function isMessage(value: unknown): value is Message {
     isRecord(value) &&
     (value.role === "user" || value.role === "assistant") &&
     typeof value.content === "string"
+  );
+}
+
+function isTrainingExample(value: unknown): value is TrainingExample {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.question === "string" &&
+    typeof value.answer === "string"
+  );
+}
+
+function isTrainingJob(value: unknown): value is TrainingJob {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.sessionId === "string"
   );
 }
 
@@ -315,9 +347,14 @@ export default function Chat() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [activeSessionId, setActiveSessionId] = useState("");
   const [availableModels, setAvailableModels] = useState<string[]>([]);
+  const [trainableModels, setTrainableModels] = useState<string[]>([]);
   const [defaultModel, setDefaultModel] = useState("");
   const [messageInput, setMessageInput] = useState("");
+  const [trainingQuestion, setTrainingQuestion] = useState("");
+  const [trainingAnswer, setTrainingAnswer] = useState("");
   const [status, setStatus] = useState("");
+  const [trainingStatus, setTrainingStatus] = useState("");
+  const [trainingJob, setTrainingJob] = useState<TrainingJob | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [assistantDraft, setAssistantDraft] = useState("");
   const [isWaitingForToken, setIsWaitingForToken] = useState(false);
@@ -348,6 +385,9 @@ export default function Chat() {
           model: typeof session.model === "string" ? session.model : "",
           systemPrompt:
             typeof session.systemPrompt === "string" ? session.systemPrompt : "",
+          trainingExamples: Array.isArray(session.trainingExamples)
+            ? session.trainingExamples.filter(isTrainingExample)
+            : [],
         }));
       }
       if (initialSessions.length === 0) {
@@ -359,6 +399,16 @@ export default function Chat() {
       )
         ? savedActiveSessionId ?? initialSessions[0].id
         : initialSessions[0].id;
+      try {
+        const savedTrainingJob = localStorage.getItem(trainingJobStorageKey);
+        if (savedTrainingJob) {
+          const parsedJob: unknown = JSON.parse(savedTrainingJob);
+          if (isTrainingJob(parsedJob)) setTrainingJob(parsedJob);
+        }
+      } catch (error) {
+        console.warn("Não foi possível restaurar o treinamento em andamento.", error);
+        localStorage.removeItem(trainingJobStorageKey);
+      }
     } catch (error) {
       console.error("Não foi possível carregar as conversas salvas.", error);
       setStatus("Não foi possível carregar as conversas salvas neste navegador.");
@@ -369,6 +419,20 @@ export default function Chat() {
     setActiveSessionId(initialActiveSessionId);
     setReady(true);
   }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      if (trainingJob) {
+        localStorage.setItem(trainingJobStorageKey, JSON.stringify(trainingJob));
+      } else {
+        localStorage.removeItem(trainingJobStorageKey);
+      }
+    } catch (error) {
+      console.error("Não foi possível salvar o treinamento em andamento.", error);
+      setTrainingStatus("Não foi possível salvar o status do treinamento.");
+    }
+  }, [ready, trainingJob]);
 
   useEffect(() => {
     if (!ready) return;
@@ -406,7 +470,13 @@ export default function Chat() {
 
         const configuredDefault =
           typeof data.default_model === "string" ? data.default_model : "";
+        const trainingModels = Array.isArray(data.trainable_models)
+          ? data.trainable_models.filter(
+              (model): model is string => typeof model === "string",
+            )
+          : [];
         setAvailableModels(models);
+        setTrainableModels(trainingModels);
         setDefaultModel(configuredDefault);
         setSessions((currentSessions) =>
           currentSessions.map((session) => ({
@@ -429,6 +499,86 @@ export default function Chat() {
     void loadModels();
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    const job = trainingJob;
+    if (!job) return;
+    const jobId = job.id;
+    const sessionId = job.sessionId;
+    let cancelled = false;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+
+    async function checkTrainingJob() {
+      try {
+        const response = await fetch(`/api/training/jobs/${jobId}`);
+        const data: unknown = await response.json();
+        if (!response.ok) {
+          throw new Error(
+            getApiError(data, "Não foi possível consultar o treinamento."),
+          );
+        }
+        if (!isRecord(data) || typeof data.status !== "string") {
+          throw new Error("O servidor retornou um status de treinamento inválido.");
+        }
+
+        if (data.status === "completed") {
+          if (typeof data.model !== "string") {
+            throw new Error("O servidor concluiu o treino sem informar o modelo.");
+          }
+          const trainedModel = data.model;
+          setSessions((currentSessions) =>
+            currentSessions.map((session) =>
+              session.id === sessionId
+                ? { ...session, model: trainedModel }
+                : session,
+            ),
+          );
+          setAvailableModels((currentModels) =>
+            currentModels.includes(trainedModel)
+              ? currentModels
+              : [...currentModels, trainedModel],
+          );
+          setTrainingStatus(
+            `Especialista criado. O modelo ${trainedModel} foi selecionado nesta conversa.`,
+          );
+          setTrainingJob(null);
+          return;
+        }
+        if (data.status === "failed") {
+          setTrainingStatus(
+            typeof data.error === "string"
+              ? data.error
+              : "O treinamento não foi concluído.",
+          );
+          setTrainingJob(null);
+          return;
+        }
+        if (data.status !== "queued" && data.status !== "running") {
+          throw new Error("O servidor retornou um estado de treinamento inválido.");
+        }
+
+        setTrainingStatus(
+          "Treinamento em andamento. Isso pode levar alguns minutos.",
+        );
+        timeout = setTimeout(() => {
+          if (!cancelled) void checkTrainingJob();
+        }, 2000);
+      } catch (error) {
+        if (!cancelled) {
+          setTrainingStatus(
+            getErrorMessage(error, "Não foi possível consultar o treinamento."),
+          );
+          setTrainingJob(null);
+        }
+      }
+    }
+
+    void checkTrainingJob();
+    return () => {
+      cancelled = true;
+      if (timeout) clearTimeout(timeout);
+    };
+  }, [trainingJob]);
 
   useEffect(() => {
     const messages = messagesRef.current;
@@ -479,6 +629,71 @@ export default function Chat() {
     if (!sessionToDelete) return;
     deleteSession(sessionToDelete);
     setSessionToDelete(null);
+  }
+
+  function addTrainingExample() {
+    if (!activeSession) return;
+    const question = trainingQuestion.trim();
+    const answer = trainingAnswer.trim();
+    if (
+      !question ||
+      !answer ||
+      activeSession.trainingExamples.length >= maxTrainingExamples
+    ) {
+      return;
+    }
+    updateActiveSession({
+      trainingExamples: [
+        ...activeSession.trainingExamples,
+        { id: crypto.randomUUID(), question, answer },
+      ],
+    });
+    setTrainingQuestion("");
+    setTrainingAnswer("");
+    setTrainingStatus("");
+  }
+
+  function removeTrainingExample(exampleId: string) {
+    if (!activeSession) return;
+    updateActiveSession({
+      trainingExamples: activeSession.trainingExamples.filter(
+        (example) => example.id !== exampleId,
+      ),
+    });
+  }
+
+  async function trainExpert() {
+    if (!activeSession || trainingJob) return;
+    setTrainingStatus("");
+    try {
+      const response = await fetch("/api/training", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          session_id: activeSession.id,
+          model: activeSession.model,
+          system_prompt: activeSession.systemPrompt,
+          examples: activeSession.trainingExamples.map(
+            ({ question, answer }) => ({ question, answer }),
+          ),
+        }),
+      });
+      const data: unknown = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          getApiError(data, "Não foi possível iniciar o treinamento."),
+        );
+      }
+      if (!isRecord(data) || typeof data.id !== "string") {
+        throw new Error("O servidor retornou um treinamento inválido.");
+      }
+      setTrainingJob({ id: data.id, sessionId: activeSession.id });
+      setTrainingStatus("Preparando o treinamento...");
+    } catch (error) {
+      setTrainingStatus(
+        getErrorMessage(error, "Não foi possível iniciar o treinamento."),
+      );
+    }
   }
 
   async function submitMessage(event: FormEvent<HTMLFormElement>) {
@@ -616,7 +831,9 @@ export default function Chat() {
               <button
                 aria-label={`Excluir conversa: ${session.title}`}
                 className="session-delete"
-                disabled={isSending}
+                disabled={
+                  isSending || trainingJob?.sessionId === session.id
+                }
                 onClick={() => setSessionToDelete(session)}
                 title="Excluir conversa"
                 type="button"
@@ -728,6 +945,104 @@ export default function Chat() {
           )}
 
           <form onSubmit={submitMessage}>
+            <details className="training-settings">
+              <summary>Ensinar esta conversa</summary>
+              <p className="training-description">
+                Adicione de 3 a {maxTrainingExamples} exemplos de pergunta e
+                resposta. O ajuste é feito no modelo local com uma GPU NVIDIA.
+                Llama também exige acesso aos pesos e HF_TOKEN configurado no
+                arquivo .env local.
+              </p>
+              <label className="visually-hidden" htmlFor="training-question">
+                Pergunta de exemplo
+              </label>
+              <textarea
+                id="training-question"
+                maxLength={maxMessageLength}
+                onChange={(event) => setTrainingQuestion(event.target.value)}
+                placeholder="Pergunta que a IA deve aprender..."
+                rows={2}
+                value={trainingQuestion}
+              />
+              <label className="visually-hidden" htmlFor="training-answer">
+                Resposta ideal
+              </label>
+              <textarea
+                id="training-answer"
+                maxLength={maxMessageLength}
+                onChange={(event) => setTrainingAnswer(event.target.value)}
+                placeholder="Resposta que um especialista daria..."
+                rows={2}
+                value={trainingAnswer}
+              />
+              <div className="training-editor-actions">
+                <span>
+                  {activeSession?.trainingExamples.length ?? 0}/
+                  {maxTrainingExamples} exemplos
+                </span>
+                <button
+                  className="training-add-button"
+                  disabled={
+                    !trainingQuestion.trim() ||
+                    !trainingAnswer.trim() ||
+                    (activeSession?.trainingExamples.length ?? 0) >=
+                      maxTrainingExamples
+                  }
+                  onClick={addTrainingExample}
+                  type="button"
+                >
+                  Adicionar exemplo
+                </button>
+              </div>
+              {(activeSession?.trainingExamples.length ?? 0) > 0 && (
+                <ol className="training-example-list">
+                  {activeSession?.trainingExamples.map((example, index) => (
+                    <li key={example.id}>
+                      <div>
+                        <strong>Exemplo {index + 1}</strong>
+                        <p>{example.question}</p>
+                        <p>{example.answer}</p>
+                      </div>
+                      <button
+                        aria-label={`Remover exemplo ${index + 1}`}
+                        className="training-remove-button"
+                        onClick={() => removeTrainingExample(example.id)}
+                        type="button"
+                      >
+                        Remover
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              <div className="training-footer">
+                <span>
+                  {activeSession &&
+                  trainableModels.includes(activeSession.model)
+                    ? `Base: ${activeSession.model}`
+                    : "Selecione Qwen 2.5 ou Llama 3.2 para treinar"}
+                </span>
+                <button
+                  className="training-start-button"
+                  disabled={
+                    isSending ||
+                    trainingJob !== null ||
+                    !activeSession ||
+                    !trainableModels.includes(activeSession.model) ||
+                    activeSession.trainingExamples.length < 3
+                  }
+                  onClick={() => void trainExpert()}
+                  type="button"
+                >
+                  {trainingJob ? "Treinando..." : "Treinar especialista"}
+                </button>
+              </div>
+              {trainingStatus && (
+                <p className="training-status" role="status">
+                  {trainingStatus}
+                </p>
+              )}
+            </details>
             <details className="system-prompt-settings">
               <summary>Instruções para esta conversa</summary>
               <label className="visually-hidden" htmlFor="system-prompt">

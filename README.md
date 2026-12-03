@@ -40,6 +40,18 @@ Requisitos: Python 3.9+, Node.js 20.9+ e Ollama instalado.
 
 Configure `OLLAMA_URL`, `OLLAMA_MODEL` e `PORT` no arquivo `.env` da API. Por padrão, o Next.js encaminha `/api/*` para `http://127.0.0.1:5000`; configure `FLASK_API_URL` se a API estiver em outro endereço. A interface permite trocar o modelo por sessão; sessões, instruções de sistema e preferências são salvas no navegador. Respostas são transmitidas token a token, renderizadas com suporte básico a Markdown/código e podem ser interrompidas pelo botão **Parar**. A lista de conversas envia as últimas 20 mensagens como contexto.
 
+## Ensinar um especialista local
+
+Em **Ensinar esta conversa**, adicione de 3 a 20 pares de pergunta e resposta e inicie o treinamento manual. Os exemplos e as instruções daquela conversa são usados em um fine-tuning LoRA; ao terminar, o modelo é importado no Ollama e selecionado automaticamente naquela conversa. O fluxo aceita Qwen 2.5 até 7B e Llama 3.2 1B/3B. É necessário ter uma GPU NVIDIA com CUDA, espaço em disco e memória RAM suficientes. O treinamento é opcional e não é executado durante a instalação normal do projeto.
+
+Instale primeiro o [PyTorch com a versão CUDA apropriada ao seu sistema](https://pytorch.org/get-started/locally/) e depois as dependências opcionais:
+
+```bash
+pip install -r requirements-training.txt
+```
+
+Baixe no Ollama o modelo base que será selecionado no chat. Para treinar Llama, aceite a licença do modelo correspondente no Hugging Face, crie um token de leitura e configure `HF_TOKEN` somente no arquivo `.env` local da API. Nunca inclua esse segredo no código ou no chat. O adapter é mesclado com os pesos base e importado no Ollama; os arquivos temporários do treino são removidos depois da importação.
+
 ## Testes
 
 ```bash
@@ -65,4 +77,5 @@ tests/
 next.config.ts          Proxy da API Flask
 app.py                  Inicializador da API
 requirements.txt        Dependências Python
+requirements-training.txt Dependências opcionais para fine-tuning
 ```

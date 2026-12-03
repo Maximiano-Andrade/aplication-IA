@@ -12,6 +12,13 @@ from werkzeug.exceptions import RequestEntityTooLarge
 
 from .config import OLLAMA_MODEL
 from .ollama import list_models, stream_response
+from .training import (
+    TrainingConflict,
+    TrainingRequestError,
+    get_training_job,
+    resolve_base_model,
+    start_training,
+)
 
 
 app = Flask(__name__)
@@ -31,10 +38,48 @@ def request_too_large(_error):
 @app.get("/api/models")
 def models():
     try:
-        return jsonify(models=list_models(), default_model=OLLAMA_MODEL)
+        available_models = list_models()
+        return jsonify(
+            models=available_models,
+            trainable_models=[
+                model for model in available_models if resolve_base_model(model)
+            ],
+            default_model=OLLAMA_MODEL,
+        )
     except RuntimeError as error:
         app.logger.warning("Falha ao consultar modelos locais: %s", error)
         return jsonify(error=str(error)), 503
+
+
+@app.post("/api/training")
+def create_training_job():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(error="Envie os dados de treinamento em formato JSON."), 400
+
+    try:
+        job = start_training(
+            session_id=data.get("session_id"),
+            model=data.get("model"),
+            system_prompt=data.get("system_prompt", ""),
+            examples=data.get("examples"),
+        )
+    except TrainingConflict as error:
+        return jsonify(error=str(error)), 409
+    except TrainingRequestError as error:
+        return jsonify(error=str(error)), 400
+    except RuntimeError as error:
+        app.logger.warning("Não foi possível iniciar o treinamento: %s", error)
+        return jsonify(error=str(error)), 503
+    return jsonify(job), 202
+
+
+@app.get("/api/training/jobs/<job_id>")
+def training_job(job_id):
+    job = get_training_job(job_id)
+    if job is None:
+        return jsonify(error="Treinamento não encontrado."), 404
+    return jsonify(job)
 
 
 @app.post("/api/chat")
